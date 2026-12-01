@@ -66,7 +66,7 @@ flowchart TD
 - **Shared state:** tools read and write a state dict (pantry, recipe, substitutions,
   shopping list) in the chef's `Context`. The shopping agent runs in its own `Context`
   (a fresh, focused memory) on a copy of the state, which is written back when it
-  finishes ([`orchestration.py`](mise_en_place/orchestration.py)).
+  finishes ([`orchestration.py`](mise_en_place/agents/orchestration.py)).
 - **Answers from data:** the chef's tools use `return_direct=True`, so their output,
   built from the state, *is* the answer. The LLM never rewrites recipes or lists.
 - **Guardrails:** a swap is only accepted if the replacement is in the pantry and the pair
@@ -144,15 +144,11 @@ One-line description.
 ```text
 mise_en_place/
   __main__.py        command-line chat loop
-  agents.py          the chef orchestrator and the shopping sub-agent
-  orchestration.py   runs a sub-agent on the chef's shared state
-  prompts.py         system prompts
-  tools/             chef and shopping tools, and the shared state
-  recipe_search.py   recipe search and selection rules (no LLM)
-  recipe_index.py    Chroma vector index over the recipes
-  recipes.py         Markdown recipe parser (no LLM)
-  pantry.py          ingredient matching (no LLM)
   config.py          models, paths, limits
+  agents/            the chef orchestrator, the shopping sub-agent, prompts, orchestration
+  tools/             chef and shopping tools, and the shared state
+  retrieval/         Chroma vector index and recipe search with selection rules (no LLM)
+  domain/            Markdown recipe parser and ingredient matching (no LLM)
 data/recipes/        the cookbook
 examples/            learning examples (see below)
 ```

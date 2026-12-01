@@ -1,7 +1,7 @@
 """Vector index over the recipe files, used to find recipes that match a pantry.
 
 Run directly to check retrieval (embeddings only, no Ollama needed):
-    python -m mise_en_place.recipe_index "eggs spinach rice" [--rebuild]
+    python -m mise_en_place.retrieval.index "eggs spinach rice" [--rebuild]
 """
 
 import sys
@@ -13,7 +13,7 @@ from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 from mise_en_place.config import COLLECTION_NAME, DB_DIR, EMBED_MODEL_NAME, SEARCH_TOP_K
-from mise_en_place.recipes import Recipe, load_recipes
+from mise_en_place.domain.recipes import Recipe, load_recipes
 
 
 def _to_document(recipe: Recipe) -> Document:

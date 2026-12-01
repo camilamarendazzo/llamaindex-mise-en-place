@@ -8,17 +8,19 @@ the shared state, which becomes the answer.
 from copy import deepcopy
 
 from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.core.workflow import Context
 from llama_index.llms.ollama import Ollama
 
+from mise_en_place.agents.orchestration import run_sub_agent
+from mise_en_place.agents.prompts import CHEF_PROMPT, SHOPPING_PROMPT
 from mise_en_place.config import (
     LLM_CONTEXT_WINDOW,
     LLM_MODEL,
     LLM_TEMPERATURE,
     LLM_TIMEOUT,
 )
-from mise_en_place.prompts import CHEF_PROMPT, SHOPPING_PROMPT
-from mise_en_place.recipe_index import build_retriever
-from mise_en_place.recipes import load_recipes
+from mise_en_place.domain.recipes import load_recipes
+from mise_en_place.retrieval.index import build_retriever
 from mise_en_place.tools.chef import make_chef_tools
 from mise_en_place.tools.shopping import add_substitution, build_shopping_list
 from mise_en_place.tools.state import INITIAL_STATE
@@ -41,11 +43,16 @@ def build_chef(rebuild_index: bool = False) -> FunctionAgent:
         llm=llm,
     )
 
+    # Dependency injection: the chef tools get this function instead of importing
+    # the agent code, so tools/ never depends on agents/
+    async def prepare_shopping(ctx: Context, request: str) -> str:
+        return await run_sub_agent(shopping_agent, ctx, request)
+
     return FunctionAgent(
         name="chef_agent",
         description="Talks with the user and coordinates the meal planning.",
         system_prompt=CHEF_PROMPT,
-        tools=make_chef_tools(build_retriever(rebuild_index), shopping_agent, load_recipes()),
+        tools=make_chef_tools(build_retriever(rebuild_index), prepare_shopping, load_recipes()),
         llm=llm,
         # Deep copy, so runs never mutate the module-level template
         initial_state=deepcopy(INITIAL_STATE),

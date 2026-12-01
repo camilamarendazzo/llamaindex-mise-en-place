@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from mise_en_place.recipes import normalize
+from mise_en_place.domain.recipes import normalize
 
 
 def _singular(word: str) -> str:

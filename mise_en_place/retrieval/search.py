@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 from llama_index.core.retrievers import BaseRetriever
 
-from mise_en_place.pantry import split_ingredients, word_set
-from mise_en_place.recipes import Recipe
+from mise_en_place.domain.pantry import split_ingredients, word_set
+from mise_en_place.domain.recipes import Recipe
 
 NEGATIONS = {"no", "without", "not"}
 

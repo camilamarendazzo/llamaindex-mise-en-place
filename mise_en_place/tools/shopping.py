@@ -2,8 +2,8 @@
 
 from llama_index.core.workflow import Context
 
-from mise_en_place.pantry import has_ingredient, split_ingredients
-from mise_en_place.recipes import normalize
+from mise_en_place.domain.pantry import has_ingredient, split_ingredients
+from mise_en_place.domain.recipes import normalize
 from mise_en_place.tools.state import get_state, update_state
 
 

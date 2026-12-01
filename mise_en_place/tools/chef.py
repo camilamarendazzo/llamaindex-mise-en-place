@@ -2,22 +2,25 @@
 
 A 3B model reliably picks one tool per message, but struggles to plan a chain of
 calls, to pick the best search result and to report facts faithfully. So each tool
-runs its steps in code (pantry, recipe search, shopping_agent), and with
+runs its steps in code (pantry, recipe search, shopping list), and with
 return_direct=True its output, built from the state, is the final answer.
 """
 
-from llama_index.core.agent.workflow import FunctionAgent
+from collections.abc import Awaitable, Callable
+
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.tools import FunctionTool
 from llama_index.core.workflow import Context
 
-from mise_en_place.orchestration import run_sub_agent
-from mise_en_place.pantry import clean_items, has_ingredient
-from mise_en_place.recipe_search import find_candidates, pick_recipe
-from mise_en_place.recipes import Recipe, find_recipe
+from mise_en_place.domain.pantry import clean_items, has_ingredient
+from mise_en_place.domain.recipes import Recipe, find_recipe
+from mise_en_place.retrieval.search import find_candidates, pick_recipe
 from mise_en_place.tools.state import format_plan, get_state, update_state
 
 NO_RECIPE = "I could not find a recipe for that. Tell me more ingredients or what you feel like."
+
+# Updates the shopping list in the state: (ctx, request) -> reply.
+PrepareShopping = Callable[[Context, str], Awaitable[str]]
 
 
 async def _change_pantry(ctx: Context, add: list[str], remove: list[str]) -> list[str]:
@@ -29,19 +32,19 @@ async def _change_pantry(ctx: Context, add: list[str], remove: list[str]) -> lis
 
 
 def make_chef_tools(
-    retriever: BaseRetriever, shopping_agent: FunctionAgent, recipes: dict[str, Recipe]
+    retriever: BaseRetriever, prepare_shopping: PrepareShopping, recipes: dict[str, Recipe]
 ) -> list[FunctionTool]:
-    """Build the chef's tools around the recipe search and the shopping agent."""
+    """Build the chef's tools around the recipe search and the shopping step."""
 
     async def _choose_and_shop(ctx: Context, wishes: str, avoid: str | None = None) -> str:
-        """Pick a recipe in code, then let shopping_agent build its list."""
+        """Pick a recipe in code, then prepare its shopping list."""
         pantry = (await get_state(ctx))["pantry"]
         candidates = await find_candidates(retriever, recipes, pantry, wishes)
         recipe = pick_recipe(candidates, wishes, avoid)
         if recipe is None:
             return NO_RECIPE
         await update_state(ctx, recipe=recipe.name, recipe_ingredients=list(recipe.ingredients))
-        await run_sub_agent(shopping_agent, ctx, "Prepare the shopping list.")
+        await prepare_shopping(ctx, "Prepare the shopping list.")
         return format_plan(await get_state(ctx))
 
     async def plan_meal(ctx: Context, items: list[str], wishes: str = "") -> str:
@@ -59,7 +62,7 @@ def make_chef_tools(
         pantry = await _change_pantry(ctx, add=add or [], remove=remove or [])
         if not (await get_state(ctx))["recipe"]:
             return f"Pantry updated: {', '.join(pantry) or 'empty'}"
-        await run_sub_agent(shopping_agent, ctx, "Update the shopping list.")
+        await prepare_shopping(ctx, "Update the shopping list.")
         return format_plan(await get_state(ctx))
 
     async def change_recipe(ctx: Context, wishes: str = "") -> str:

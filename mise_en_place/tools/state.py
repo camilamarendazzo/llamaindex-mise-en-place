@@ -2,7 +2,7 @@
 
 from llama_index.core.workflow import Context
 
-from mise_en_place.pantry import split_ingredients
+from mise_en_place.domain.pantry import split_ingredients
 
 INITIAL_STATE = {
     "pantry": [],
