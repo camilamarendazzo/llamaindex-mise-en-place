@@ -14,7 +14,7 @@ from llama_index.core.agent.workflow import AgentInput, ToolCallResult
 from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.workflow import Context
 
-from mise_en_place.agents import build_chef
+from mise_en_place.agents.build import build_chef
 
 EXIT_WORDS = {"exit", "quit", "bye"}
 # The 3B model occasionally returns an empty reply to small talk

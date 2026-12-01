@@ -66,34 +66,13 @@ flowchart TD
 - **Shared state:** tools read and write a state dict (pantry, recipe, substitutions,
   shopping list) in the chef's `Context`. The shopping agent runs in its own `Context`
   (a fresh, focused memory) on a copy of the state, which is written back when it
-  finishes ([`orchestration.py`](mise_en_place/orchestration.py)).
+  finishes ([`orchestration.py`](mise_en_place/agents/orchestration.py)).
 - **Answers from data:** the chef's tools use `return_direct=True`, so their output,
   built from the state, *is* the answer. The LLM never rewrites recipes or lists.
 - **Guardrails:** a swap is only accepted if the replacement is in the pantry and the pair
   is in an allowed list; recipe names and ingredients are validated in code.
 - **RAG:** recipes are Markdown files embedded with `BAAI/bge-small-en-v1.5` into a
   persistent Chroma collection.
-
-## Lessons from building on a 3B model
-
-The design was shaped by testing each version turn by turn. It started as three agents
-handing off to each other with LlamaIndex's `AgentWorkflow`, and ended as **"the LLM
-decides the intent, Python does the precise work"**.
-
-| Observed with 3B | Fix |
-|---|---|
-| After a hand-off, the last agent keeps the conversation and gets stuck | Orchestrator pattern: control always returns to the chef |
-| Planning a chain of 3+ tool calls fails (wrong order, skipped steps) | One tool per intent; each tool runs its steps in a fixed order in code |
-| Final answers invent cooking steps and ingredients | `return_direct=True`: the tool output, built from the state, is the answer |
-| A recipe agent did not pick the best search result, even when told "pick candidate 1" | Recipe selection moved to code, with simple, testable rules |
-| Open-ended substitutions produced odd swaps (even Chinese words) | A closed list of allowed swaps, plus a pantry check in the tool |
-| With the state injected into each message, the chef echoed prompt text and replied empty | The chef gets only the user's message (`state_prompt="{msg}"`); tools read the state |
-| Sub-agents sometimes loop on the same tool | `max_iterations` cap with `early_stopping_method="generate"` |
-| Greetings sometimes trigger a meal plan | Guard in `plan_meal`: no ingredients, no plan |
-
-Strict, numbered instructions with examples worked well for **choosing tools and tool
-sequences**. They did not stop the model from improvising **free text** or from
-**comparing options**, which is why facts and selections never go through the LLM.
 
 ## Setup
 
@@ -144,23 +123,18 @@ One-line description.
 ```text
 mise_en_place/
   __main__.py        command-line chat loop
-  agents.py          the chef orchestrator and the shopping sub-agent
-  orchestration.py   runs a sub-agent on the chef's shared state
-  prompts.py         system prompts
-  tools/             chef and shopping tools, and the shared state
-  recipe_search.py   recipe search and selection rules (no LLM)
-  recipe_index.py    Chroma vector index over the recipes
-  recipes.py         Markdown recipe parser (no LLM)
-  pantry.py          ingredient matching (no LLM)
   config.py          models, paths, limits
+  agents/            the chef orchestrator, the shopping sub-agent, prompts, orchestration
+  tools/             chef and shopping tools, and the shared state
+  retrieval/         Chroma vector index and recipe search with selection rules (no LLM)
+  domain/            Markdown recipe parser and ingredient matching (no LLM)
 data/recipes/        the cookbook
 examples/            learning examples (see below)
 ```
 
 ## Learning examples
 
-Written while following the [Hugging Face Agents Course](https://huggingface.co/learn/agents-course)
-(unit 2, LlamaIndex):
+Smaller standalone examples of the LlamaIndex building blocks used in the project:
 
 - `examples/rag_agent/`: ingestion pipeline, query engine with a faithfulness check, an
   agent with memory, and tool types (`FunctionTool`, `QueryEngineTool`, utility tools)
@@ -169,10 +143,10 @@ Written while following the [Hugging Face Agents Course](https://huggingface.co/
 
 ## Limitations
 
-- The chef sometimes drops details when filling tool arguments: from "I also have butter
-  and parmesan" it may only add butter, or forget the wish in "something different,
-  maybe a soup". Use `--debug` to see what was saved.
-- A small cookbook (8 recipes) and English only.
-- Ingredient matching is word-based (`egg` matches `eggs`, `chicken` matches
-  `chicken breast`), not semantic.
-- The conversation lives in memory for one session.
+- A 3B model sometimes misses details in longer messages. If you write "I also have
+  butter and parmesan", the chef may only save the butter, so run with `--debug` to see
+  what it understood.
+- Ingredient matching compares words, not meanings. "egg" matches "eggs" and "chicken"
+  matches "chicken breast", but "scallions" does not match "green onions".
+- The cookbook is small (8 recipes) and the assistant only speaks English.
+- The conversation lives in memory, so it starts fresh every time you run the app.
